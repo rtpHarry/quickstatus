@@ -1,0 +1,21 @@
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+  height: 73px;
+  margin: 12px 0;
+}
+
+:host::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  right: 2px;
+  border-top: 1px solid var(--ion-color-light-shade);
+  pointer-events: none;
+}
+
+canvas {
+  position: relative;
+}
