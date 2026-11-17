@@ -480,6 +480,75 @@ describe('Task text tag editor', () => {
     expect(rowKey).toHaveBeenCalledTimes(1);
   }));
 
+  for (const modifier of ['ctrlKey', 'metaKey']) {
+    it(`selects and copies the entire task including tags with ${modifier}+A`, fakeAsync(() => {
+      fixture.componentRef.setInput('text', '@M @RTP Work');
+      fixture.detectChanges();
+      tick(100);
+      const input = editor().DOM.input;
+      input.focus();
+      const rowKey = spyOn(fixture.componentInstance.editorKeydown, 'emit');
+      const key = new KeyboardEvent('keydown', {
+        key: 'a', [modifier]: true, bubbles: true, cancelable: true,
+      });
+      input.dispatchEvent(key);
+      tick(100);
+      expect(key.defaultPrevented).toBeTrue();
+      expect(rowKey).not.toHaveBeenCalled();
+      const fragment = window.getSelection()!.getRangeAt(0).cloneContents();
+      expect(fragment.querySelectorAll('.tagify__tag').length).toBe(2);
+      expect(fragment.textContent).toContain('Work');
+
+      const clipboardData = new DataTransfer();
+      const copy = new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true });
+      input.dispatchEvent(copy);
+      expect(copy.defaultPrevented).toBeTrue();
+      expect(clipboardData.getData('text/plain')).toBe('@M @RTP Work');
+
+      // Pasting over the selection duplicates the readable task and restores chips.
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      tick(200);
+      expect(editor().value.map((tag) => tag.value)).toEqual(['M', 'RTP']);
+      expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('@M @RTP Work');
+    }));
+  }
+
+  it('copies only the selected description text', fakeAsync(() => {
+    fixture.componentRef.setInput('text', '@M First second');
+    fixture.detectChanges();
+    tick(100);
+    const input = editor().DOM.input;
+    input.focus();
+    const text = Array.from(input.childNodes).find((node) => node.textContent?.includes('First second'))!;
+    const start = text.textContent!.indexOf('second');
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + 6);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const clipboardData = new DataTransfer();
+    input.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+    expect(clipboardData.getData('text/plain')).toBe('second');
+  }));
+
+  it('deletes tags and description together after select all', fakeAsync(() => {
+    fixture.componentRef.setInput('text', '@M @RTP Work');
+    fixture.detectChanges();
+    tick(100);
+    const input = editor().DOM.input;
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
+    tick(100);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    document.execCommand('delete');
+    tick(200);
+    expect(editor().getTagElms().length).toBe(0);
+    input.blur();
+    tick(100);
+    expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('');
+  }));
+
   it('blocks browser line-break input and flattens multiline paste', fakeAsync(() => {
     fixture.detectChanges();
     tick(100);

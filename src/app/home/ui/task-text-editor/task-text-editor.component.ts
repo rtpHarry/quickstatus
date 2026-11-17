@@ -136,6 +136,24 @@ export class TaskTextEditorComponent implements AfterViewInit {
     }
   }
 
+  copySelection(event: ClipboardEvent): void {
+    const input = this.tagifyService.get('task')?.DOM.input;
+    const selection = window.getSelection();
+    if (!input || !event.clipboardData || !selection?.rangeCount || selection.isCollapsed) {
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!input.contains(range.startContainer) || !input.contains(range.endContainer)) {
+      return;
+    }
+    const fragment = range.cloneContents();
+    fragment.querySelectorAll('.tagify__tag').forEach((tag) => {
+      tag.replaceWith('@' + tag.getAttribute('value'));
+    });
+    event.clipboardData.setData('text/plain', fromTagifyText(fragment.textContent ?? ''));
+    event.preventDefault();
+  }
+
   private reconcileTags(restoreCaret = false): void {
     const editor = this.tagifyService.get('task');
     if (!editor) {
@@ -307,6 +325,14 @@ export class TaskTextEditorComponent implements AfterViewInit {
   private handleKeydown(event: KeyboardEvent, tagify: Tagify): Promise<void> {
     // Tagify owns suggestion navigation and tag edits; the row owns list shortcuts.
     const editingTag = (event.target as HTMLElement).closest('.tagify__tag');
+    if (!event.isComposing && !editingTag && !event.altKey
+      && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      event.stopPropagation();
+      tagify.dropdown.hide(true);
+      window.getSelection()?.selectAllChildren(tagify.DOM.input);
+      return Promise.reject();
+    }
     // A closed dropdown still has a parent in Tagify's detached HTML document.
     const suggestionsOpen = document.body.contains(tagify.DOM.dropdown);
     if (!event.isComposing && !editingTag && suggestionsOpen && event.key === ' '

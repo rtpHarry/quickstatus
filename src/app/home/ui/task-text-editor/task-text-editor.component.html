@@ -5,5 +5,6 @@
   (ngModelChange)="onEditorChange($event)"
   (add)="onTagAdded()"
   (beforeinput)="preventLineBreak($event)"
+  (copy)="copySelection($event)"
 ></tagify>
 <p *ngIf="tagSaveError" role="alert">{{ tagSaveError }}</p>
