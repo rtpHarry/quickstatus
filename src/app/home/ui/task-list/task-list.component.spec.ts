@@ -7,6 +7,53 @@ import { of } from 'rxjs';
 import { ProjectStorageService } from '../../data/project-storage.service';
 
 describe('Rendered new row focus', () => {
+  it('parses tags when adding a row and deleting the empty row with Backspace', async () => {
+    const display = document.body.style.display;
+    document.body.style.display = 'block';
+    TestBed.configureTestingModule({
+      imports: [TaskListComponent],
+      providers: [{ provide: ProjectStorageService, useValue: {
+        autocompleteTags: ['RTP'], autocompleteTags$: of(['RTP']),
+        allocateTaskIds: async () => [2],
+        commitTaskActivity: async () => [],
+      } }],
+    });
+    const fixture = TestBed.createComponent(TaskListComponent);
+    const list = fixture.componentInstance;
+    try {
+      fixture.componentRef.setInput('tasksString', '❌ Existing [id:1]');
+      list.listChange.subscribe((value) => fixture.componentRef.setInput('tasksString', value));
+      list.deleteTaskRequest.subscribe(({ index }) => {
+        list.tasks.splice(index, 1);
+        fixture.componentRef.setInput('tasksString', list.tasks.map((task) => `❌ ${task.text} [id:${task.id}]`).join('\n'));
+      });
+      fixture.detectChanges();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const first = fixture.nativeElement.querySelector('.tagify__input') as HTMLElement;
+      first.focus();
+      first.textContent = '@rtp blah blah';
+      window.getSelection()!.collapse(first.firstChild!, first.textContent.length);
+      first.dispatchEvent(new Event('input', { bubbles: true }));
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await list.flushPendingChanges();
+      fixture.detectChanges();
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      expect(list.tasks[0].text).toBe('@RTP blah blah');
+      expect(first.querySelectorAll('.tagify__tag').length).toBe(1);
+      const next = fixture.nativeElement.querySelectorAll('.tagify__input')[1] as HTMLElement;
+      expect(document.activeElement).toBe(next);
+      next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      expect(list.tasks.length).toBe(1);
+      expect(document.activeElement).toBe(first);
+      expect(first.querySelectorAll('.tagify__tag').length).toBe(1);
+    } finally {
+      fixture.destroy();
+      document.body.style.display = display;
+    }
+  });
+
   it('selects normal and private rows with Shift arrows and moves them together', async () => {
     const display = document.body.style.display;
     document.body.style.display = 'block';

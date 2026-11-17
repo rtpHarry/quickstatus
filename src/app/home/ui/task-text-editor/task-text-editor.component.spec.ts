@@ -433,6 +433,60 @@ describe('Task text tag editor', () => {
     expect(editor().DOM.input.getAttribute('aria-multiline')).toBe('false');
   }));
 
+  it('parses pasted leading tags immediately and keeps the paste caret before existing text', fakeAsync(() => {
+    fixture.componentRef.setInput('text', 'existing');
+    fixture.detectChanges();
+    tick(100);
+    const input = editor().DOM.input;
+    input.focus();
+    window.getSelection()!.collapse(input.firstChild!, 0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '@rtp @rtp blah blah ');
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    tick(200);
+    expect(editor().value.map((tag) => tag.value)).toEqual(['RTP']);
+    expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('@RTP blah blah existing');
+    document.execCommand('insertText', false, 'next ');
+    tick(200);
+    expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('@RTP blah blah next existing');
+    expect(addSuggestions).not.toHaveBeenCalled();
+  }));
+
+  for (const action of ['blur', 'Enter', 'ArrowUp', 'ArrowDown', 'focus']) {
+    it(`reconciles live leading tags on ${action} without waiting for model notifications`, fakeAsync(() => {
+      fixture.detectChanges();
+      tick(100);
+      typeText('@rtp blah blah');
+      editor().dropdown.hide(true);
+      const changed = spyOn(fixture.componentInstance.textChange, 'emit');
+      if (action === 'blur') {
+        editor().DOM.input.blur();
+      } else if (action === 'focus') {
+        void fixture.componentInstance.focus();
+      } else {
+        fixture.componentInstance.editorKeydown.subscribe((event) => {
+          expect(editor().value.map((tag) => tag.value)).toEqual(['RTP']);
+          event.preventDefault();
+        });
+        editor().DOM.input.dispatchEvent(new KeyboardEvent('keydown', { key: action, bubbles: true, cancelable: true }));
+      }
+      tick(200);
+      expect(editor().value.map((tag) => tag.value)).toEqual(['RTP']);
+      expect(changed).toHaveBeenCalledWith('@RTP blah blah');
+    }));
+  }
+
+  it('does not convert unknown prefixes or inline mentions on blur', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    typeText('@unknown Work @rtp a@M.com <b>');
+    editor().DOM.input.blur();
+    tick(200);
+    expect(editor().value).toEqual([]);
+    expect(editor().DOM.input.textContent).toBe('@unknown Work @rtp a@M.com <b>');
+    expect(addSuggestions).not.toHaveBeenCalled();
+  }));
+
   it('keeps accepted tags non-editable on click and double-click', fakeAsync(() => {
     fixture.componentRef.setInput('text', '@M Work');
     fixture.detectChanges();

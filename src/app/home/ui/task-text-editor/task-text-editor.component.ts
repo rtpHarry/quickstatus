@@ -51,12 +51,16 @@ export class TaskTextEditorComponent implements AfterViewInit {
     },
     editTags: false,
     backspace: true,
+    // Use our task parser rather than Tagify's separate paste-token rules.
+    pasteAsTags: false,
     placeholder: 'Enter task',
     dropdown: { enabled: 0, position: 'text', highlightFirst: true, sortby: 'startsWith', includeSelectedTags: true },
     templates: {
       dropdownItem: (item) => this.renderSuggestion(item.value),
     },
     callbacks: {
+      paste: () => this.reconcileTags(true),
+      blur: () => this.reconcileTags(),
       'dropdown:show': () => this.highlightExistingSuggestion(),
       'dropdown:hide': () => {
         this.newTagShortcut = undefined;
@@ -112,6 +116,7 @@ export class TaskTextEditorComponent implements AfterViewInit {
 
   async focus(): Promise<void> {
     await this.editorReady;
+    this.reconcileTags();
     const input = this.tagifyService.get('task')?.DOM.input;
     if (input) {
       input.focus();
@@ -128,6 +133,91 @@ export class TaskTextEditorComponent implements AfterViewInit {
     if (text !== this.currentText) {
       this.currentText = text;
       this.textChange.emit(text);
+    }
+  }
+
+  private reconcileTags(restoreCaret = false): void {
+    const editor = this.tagifyService.get('task');
+    if (!editor) {
+      return;
+    }
+    // Read the live editor: ngModel/change notifications can still be queued
+    // when a shortcut moves focus or removes a row.
+    const mixed = editor.getMixedTagsAsString();
+    const text = fromTagifyText(mixed);
+    // An explicitly accepted new tag belongs to this task even if saving it
+    // to autocomplete is still pending or has failed.
+    const known = [...this.storage.autocompleteTags, ...editor.value.map((tag) => tag.value)];
+    const parsed = toTagifyText(text, known);
+    const expected = leadingTaskTags(text, known);
+    const values = [...new Set(expected.map((tag) => tag.value))];
+    const current = editor.value.map((tag) => normalizeTaskTag(tag.value));
+    if (fromTagifyText(parsed) !== text || values.length !== current.length
+      || values.some((value, index) => value !== current[index])) {
+      const caretOffset = restoreCaret ? this.getCaretOffset(editor) : null;
+      editor.dropdown.hide(true);
+      editor.loadOriginalValues(parsed);
+      if (caretOffset !== null) {
+        this.restoreCaretOffset(editor.DOM.input, caretOffset);
+      }
+    }
+    const value = editor.getMixedTagsAsString();
+    this.tagInput.value = value;
+    this.onEditorChange(value);
+  }
+
+  private getCaretOffset(editor: Tagify): number | null {
+    const selection = window.getSelection();
+    if (document.activeElement !== editor.DOM.input || !selection?.rangeCount
+      || !editor.DOM.input.contains(selection.anchorNode)) {
+      return null;
+    }
+    const beforeCaret = selection.getRangeAt(0).cloneRange();
+    beforeCaret.selectNodeContents(editor.DOM.input);
+    beforeCaret.setEnd(selection.anchorNode!, selection.anchorOffset);
+    const fragment = beforeCaret.cloneContents();
+    fragment.querySelectorAll('.tagify__tag').forEach((tag) => {
+      tag.replaceWith('@' + tag.getAttribute('value'));
+    });
+    const text = (fragment.textContent ?? '').replace(/\u200B/g, '').replace(/\u00A0/g, ' ');
+    return fromTagifyText(toTagifyText(text, this.storage.autocompleteTags)).length;
+  }
+
+  private restoreCaretOffset(input: HTMLElement, offset: number): void {
+    const selection = window.getSelection();
+    const visit = (parent: Node): boolean => {
+      for (const node of Array.from(parent.childNodes)) {
+        if (node instanceof HTMLElement && node.matches('.tagify__tag')) {
+          const length = ('@' + node.getAttribute('value')).length;
+          if (offset <= length) {
+            const range = document.createRange();
+            range.setStartAfter(node);
+            range.collapse(true);
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            return true;
+          }
+          offset -= length;
+        } else if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.textContent ?? '';
+          for (let index = 0; index <= text.length; index++) {
+            if (offset === 0) {
+              selection?.collapse(node, index);
+              return true;
+            }
+            if (index < text.length && text[index] !== '\u200B') {
+              offset--;
+            }
+          }
+        } else if (visit(node)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    if (!visit(input)) {
+      selection?.selectAllChildren(input);
+      selection?.collapseToEnd();
     }
   }
 
@@ -221,6 +311,7 @@ export class TaskTextEditorComponent implements AfterViewInit {
     const suggestionsOpen = document.body.contains(tagify.DOM.dropdown);
     if (!event.isComposing && !editingTag && (event.metaKey || event.shiftKey) && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
       tagify.dropdown.hide(true);
+      this.reconcileTags();
       this.editorKeydown.emit(event);
       if (event.defaultPrevented) {
         event.stopPropagation();
@@ -242,6 +333,9 @@ export class TaskTextEditorComponent implements AfterViewInit {
       return Promise.resolve();
     }
 
+    if (['Enter', 'Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      this.reconcileTags();
+    }
     this.editorKeydown.emit(event);
     if (event.defaultPrevented) {
       // The dropdown also listens on window; don't run a row shortcut twice.
