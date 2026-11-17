@@ -183,7 +183,7 @@ describe('Task text tag editor', () => {
   }));
 
   for (const pending of ['@', '@so']) {
-    for (const method of ['keyboard', 'mouse']) {
+    for (const method of ['keyboard', 'space', 'mouse']) {
       it(`dismisses an existing tag selected by ${method} after typing ${pending}`, fakeAsync(() => {
         suggestions.next(['SO', 'RTP']);
         fixture.componentRef.setInput('text', '@SO Work ');
@@ -203,8 +203,12 @@ describe('Task text tag editor', () => {
         if (pending === '@') {
           expect(tagify.DOM.dropdown.textContent).toContain('RTP');
         }
-        if (method === 'keyboard') {
-          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        if (method === 'keyboard' || method === 'space') {
+          input.dispatchEvent(new KeyboardEvent('keydown', {
+            key: method === 'space' ? ' ' : 'Enter',
+            bubbles: true,
+            cancelable: true,
+          }));
         } else {
           option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
         }
@@ -373,6 +377,66 @@ describe('Task text tag editor', () => {
     tick(200);
     expect(changed.calls.mostRecent().args[0]).toBe('@RTP Task');
   }));
+
+  for (const selection of ['existing', 'new', 'first']) {
+    it(`accepts the highlighted ${selection} tag with Space and keeps a separator for task text`, fakeAsync(() => {
+      suggestions.next(selection === 'first' ? [] : ['ASO', 'SOKA']);
+      fixture.detectChanges();
+      tick(100);
+      typeText('@so');
+      tick(200);
+      const input = editor().DOM.input;
+      if (selection === 'new') {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        tick(100);
+      }
+      const rowKey = spyOn(fixture.componentInstance.editorKeydown, 'emit');
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      input.dispatchEvent(space);
+      tick(300);
+      fixture.detectChanges();
+      tick(100);
+
+      const expected = selection === 'existing' ? 'SOKA' : 'SO';
+      expect(space.defaultPrevented).toBeTrue();
+      expect(rowKey).not.toHaveBeenCalled();
+      expect(editor().value.map((tag) => tag.value)).toEqual([expected]);
+      if (selection === 'existing') {
+        expect(addSuggestions).not.toHaveBeenCalled();
+      } else {
+        expect(addSuggestions).toHaveBeenCalledOnceWith(['SO']);
+      }
+      document.execCommand('insertText', false, 'Task');
+      tick(200);
+      expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('@' + expected + ' Task');
+    }));
+  }
+
+  for (const state of ['closed', 'composing', 'modified']) {
+    it(`leaves Space alone when suggestions are ${state}`, fakeAsync(() => {
+      fixture.detectChanges();
+      tick(100);
+      typeText(state === 'closed' ? 'Work' : '@rt');
+      tick(200);
+      const space = new KeyboardEvent('keydown', {
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+        isComposing: state === 'composing',
+        ctrlKey: state === 'modified',
+      });
+      editor().DOM.input.dispatchEvent(space);
+      tick(300);
+      expect(space.defaultPrevented).toBeFalse();
+      expect(editor().value).toEqual([]);
+      expect(addSuggestions).not.toHaveBeenCalled();
+      if (state === 'closed') {
+        document.execCommand('insertText', false, ' next');
+        tick(200);
+        expect(fromTagifyText(fixture.componentInstance.editorValue)).toBe('Work next');
+      }
+    }));
+  }
 
   it('offers the two suggestions after @ and leaves navigation to the dropdown', fakeAsync(() => {
     fixture.detectChanges();

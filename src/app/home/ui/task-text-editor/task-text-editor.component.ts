@@ -309,6 +309,20 @@ export class TaskTextEditorComponent implements AfterViewInit {
     const editingTag = (event.target as HTMLElement).closest('.tagify__tag');
     // A closed dropdown still has a parent in Tagify's detached HTML document.
     const suggestionsOpen = document.body.contains(tagify.DOM.dropdown);
+    if (!event.isComposing && !editingTag && suggestionsOpen && event.key === ' '
+      && !event.ctrlKey && !event.altKey && !event.metaKey
+      && tagify.DOM.dropdown.querySelector('[aria-selected="true"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      // Reuse Tagify's Enter flow, including our duplicate-selection hook.
+      tagify.DOM.input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }));
+      return Promise.reject();
+    }
     if (!event.isComposing && !editingTag && (event.metaKey || event.shiftKey) && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
       tagify.dropdown.hide(true);
       this.reconcileTags();
