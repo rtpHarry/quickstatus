@@ -31,18 +31,15 @@ export class ProjectStatsHistoryComponent {
     private changeDetector: ChangeDetectorRef) {}
 
   get totals() {
-    return this.rows.reduce((total, row) => ({
+    const totals = this.rows.reduce((total, row) => ({
       added: total.added + row.created, done: total.done + row.completed,
       existing: total.existing + row.completedExisting,
-    }), { added: 0, done: 0, existing: 0 });
-  }
-
-  get backlogSummary(): string {
-    if (!this.rows.length) {
-      return '';
-    }
-    const change = this.rows.reduce((total, row) => total + row.change, 0);
-    return change === 0 ? 'Backlog unchanged' : `Backlog ${change < 0 ? 'reduced' : 'increased'} by ${Math.abs(change)}`;
+      peak: Math.max(total.peak, row.remaining),
+    }), { added: 0, done: 0, existing: 0, peak: 0 });
+    const current = this.rows[0]?.remaining ?? 0;
+    const reduction = totals.peak - current;
+    const percentLower = reduction > 0 ? Math.round(reduction / totals.peak * 100) : 0;
+    return { ...totals, current, reduction, percentLower };
   }
 
   async open(projectId: string) {
