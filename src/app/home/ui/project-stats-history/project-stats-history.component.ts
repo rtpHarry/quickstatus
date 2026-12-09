@@ -5,6 +5,7 @@ import { ProjectStorageService } from '../../data/project-storage.service';
 import { baselineProjection, closingSummary } from '../../analytics/project-metrics';
 import { formatHistoryDate, historyRows, shiftDate, signedChange, HistoryRow } from './stats-history';
 import { historyTaskFacts, localActivityDate } from '../../analytics/task-activity.types';
+import { ProjectBurndownChartComponent } from '../project-burndown-chart/project-burndown-chart.component';
 import { ProjectStatsChartComponent } from '../project-stats-chart/project-stats-chart.component';
 
 @Component({
@@ -13,7 +14,10 @@ import { ProjectStatsChartComponent } from '../project-stats-chart/project-stats
   styleUrls: ['./project-stats-history.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [IonButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar, ProjectStatsChartComponent],
+  imports: [
+    IonButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar,
+    ProjectStatsChartComponent, ProjectBurndownChartComponent,
+  ],
 })
 export class ProjectStatsHistoryComponent {
   @ViewChild(IonModal) modal?: IonModal;
