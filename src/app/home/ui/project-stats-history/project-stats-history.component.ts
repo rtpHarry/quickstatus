@@ -9,6 +9,8 @@ import { historyTaskFacts, localActivityDate } from '../../analytics/task-activi
 import { ProjectBurndownChartComponent } from '../project-burndown-chart/project-burndown-chart.component';
 import { ProjectStatsChartComponent } from '../project-stats-chart/project-stats-chart.component';
 
+const SHOW_FULL_HISTORY_BY_DEFAULT = true;
+
 @Component({
   selector: 'app-project-stats-history',
   templateUrl: './project-stats-history.component.html',
@@ -88,8 +90,11 @@ export class ProjectStatsHistoryComponent {
         this.chartVisibility = await this.storage.getStatsHistoryChartVisibility();
       }
       const today = localActivityDate();
-      const from = shiftDate(today, 1 - days);
       const baseline = await this.storage.getTrackingBaseline(this.historyProjectId);
+      let from = shiftDate(today, 1 - days);
+      if (SHOW_FULL_HISTORY_BY_DEFAULT && baseline && baseline.localDate <= today) {
+        from = baseline.localDate;
+      }
       const summaries = await this.analytics.history(this.historyProjectId, shiftDate(from, -1), today);
       const opening = baseline ? closingSummary(baselineProjection({
         ...baseline, tasks: baseline.tasks.map((task) => ({
