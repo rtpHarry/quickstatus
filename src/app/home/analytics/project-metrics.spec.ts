@@ -1,4 +1,4 @@
-import { applyTaskActivity, dailyMetrics, metricDateRange, rebuildProjectMetrics } from './project-metrics';
+import { applyTaskActivity, baselineProjection, closingSummary, dailyMetrics, metricDateRange, rebuildProjectMetrics } from './project-metrics';
 import { TaskActivity, TaskFacts, TaskTrackingBaseline } from './task-activity.types';
 
 describe('project task metrics', () => {
@@ -12,6 +12,20 @@ describe('project task metrics', () => {
     after: TaskFacts | null, localDate = '2026-10-01'): TaskActivity => ({
     schemaVersion: 1, id, taskId, type, before, after, projectId: 'one', localDate,
     timestamp: `${localDate}T12:00:00Z`, source: 'normal',
+  });
+
+  it('counts remaining tasks with and without the configured history exclusions', () => {
+    const initial = baseline([
+      { taskId: 1, facts: facts('❌', { tags: ['PERSONAL'] }) },
+      { taskId: 2, facts: facts('❌', { tags: ['PERSONAL-CLIENT'] }) },
+      { taskId: 3, facts: facts('✅', { tags: ['PERSONAL'] }) },
+      { taskId: 4, facts: facts('❌', { sectionHeading: true }) },
+      { taskId: 5, facts: facts() },
+    ]);
+    const projection = baselineProjection(initial);
+
+    expect(closingSummary(projection, initial.localDate, ['PERSONAL']).remaining).toBe(2);
+    expect(closingSummary(projection, initial.localDate).remaining).toBe(3);
   });
 
   it('splits old/new completions without counting baseline green ticks', () => {

@@ -6,12 +6,17 @@ import {
   fromEvent, interval, map, merge, skip, startWith, Subject, switchMap, tap,
 } from 'rxjs';
 import { ProjectStorageService } from '../data/project-storage.service';
+import { closingSummary } from './project-metrics';
 import { localActivityDate, ProjectDailySummary } from './task-activity.types';
+
+export interface TodayStats extends ProjectDailySummary {
+  filteredRemaining?: number;
+}
 
 /** Step 8 selects a project and consumes today$; this service owns no UI. */
 @Injectable({ providedIn: 'root' })
 export class ProjectAnalyticsService {
-  private readonly todaySubject = new BehaviorSubject<ProjectDailySummary | undefined>(undefined);
+  private readonly todaySubject = new BehaviorSubject<TodayStats | undefined>(undefined);
   readonly today$ = this.todaySubject.asObservable();
   private readonly completionDatesSubject = new BehaviorSubject<Readonly<Record<number, string>>>({});
   readonly completionDates$ = this.completionDatesSubject.asObservable();
@@ -34,6 +39,7 @@ export class ProjectAnalyticsService {
     );
     const automaticRefresh$ = merge(
       storage.committedActivity$.pipe(filter(({ projectId }) => projectId === this.projectId)),
+      storage.excludedHistoryTagsChanged$,
       storage.restored$,
       dayChanged$,
       visible$,
@@ -59,7 +65,11 @@ export class ProjectAnalyticsService {
             }
           }
           this.errorSubject.next(null);
-          this.todaySubject.next(summary);
+          const excludedTags = this.storage.excludedHistoryTags;
+          const today = summary && projection && excludedTags.length
+            ? { ...summary, filteredRemaining: closingSummary(projection, summary.localDate, excludedTags).remaining }
+            : summary;
+          this.todaySubject.next(today);
           this.completionDatesSubject.next(dates);
         }),
         // A failed read must not terminate future refreshes.

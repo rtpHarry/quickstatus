@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input, ViewChild } from '@angular/core';
-import { ProjectDailySummary } from '../../analytics/task-activity.types';
+import type { TodayStats } from '../../analytics/project-analytics.service';
 import { ProjectStatsHistoryComponent } from '../project-stats-history/project-stats-history.component';
 
 @Component({
@@ -11,7 +11,7 @@ import { ProjectStatsHistoryComponent } from '../project-stats-history/project-s
   imports: [ProjectStatsHistoryComponent],
 })
 export class ProjectStatsBarComponent {
-  @Input() summary: ProjectDailySummary | null | undefined;
+  @Input() summary: TodayStats | null | undefined;
   @Input() loading = false;
   @Input() error: unknown;
   @Input() hasProject = false;

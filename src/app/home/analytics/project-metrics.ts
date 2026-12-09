@@ -1,4 +1,4 @@
-import { ProjectDailySummary, ProjectTaskProjection, TaskActivity, TaskFacts, TaskTrackingBaseline } from './task-activity.types';
+import { historyTaskFacts, ProjectDailySummary, ProjectTaskProjection, TaskActivity, TaskFacts, TaskTrackingBaseline } from './task-activity.types';
 
 const eligible = (facts: TaskFacts): boolean => facts.hasText && !facts.sectionHeading;
 
@@ -20,8 +20,13 @@ export function baselineProjection(baseline: TaskTrackingBaseline): ProjectTaskP
   };
 }
 
-export function closingSummary(projection: ProjectTaskProjection, localDate: string): ProjectDailySummary {
-  const tasks = Object.values(projection.tasks).filter((task) => !task.deleted && eligible(task.facts));
+export function closingSummary(
+  projection: ProjectTaskProjection, localDate: string, excludedTags: string[] = []
+): ProjectDailySummary {
+  const tasks = Object.values(projection.tasks).filter((task) => {
+    const facts = excludedTags.length ? historyTaskFacts(task.facts, excludedTags) : task.facts;
+    return !task.deleted && eligible(facts);
+  });
   const completed = tasks.filter((task) => task.facts.status === '✅').length;
   return {
     schemaVersion: 1, projectId: projection.projectId, localDate, lastEventId: projection.lastEventId,

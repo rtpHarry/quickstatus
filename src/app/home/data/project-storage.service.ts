@@ -19,6 +19,8 @@ export class ProjectStorageService {
   }
 
   excludedHistoryTags: string[] = [];
+  private readonly excludedHistoryTagsChangedSubject = new Subject<void>();
+  readonly excludedHistoryTagsChanged$ = this.excludedHistoryTagsChangedSubject.asObservable();
 
   private readonly projectsKey = 'taskList:projects';
   private readonly legacyKey = 'taskList';
@@ -121,6 +123,7 @@ export class ProjectStorageService {
       transaction.objectStore('metadata').put(normalized, 'excludedHistoryTags');
     });
     this.excludedHistoryTags = normalized;
+    this.excludedHistoryTagsChangedSubject.next();
   }
 
   private async readStatsHistoryChartVisibility(transaction: IDBTransaction): Promise<StatsHistoryChartVisibility> {

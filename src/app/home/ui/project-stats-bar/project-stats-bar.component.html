@@ -12,7 +12,13 @@
       <strong>{{ summary.completed }}</strong> completed
       ({{ summary.completedNew }} new / {{ summary.completedExisting }} existing)
     </span>
-    <span><strong>{{ summary.remaining }}</strong> remaining</span>
+    <span>
+      @if (summary.filteredRemaining !== undefined) {
+        <strong>{{ summary.filteredRemaining }}</strong> ({{ summary.remaining }}) remaining
+      } @else {
+        <strong>{{ summary.remaining }}</strong> remaining
+      }
+    </span>
     <span><strong>{{ summary.created }}</strong> created</span>
   } @else {
     <span>Loading today's stats…</span>
