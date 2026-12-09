@@ -5,7 +5,7 @@ import { applyTaskActivity, dailyMetrics, metricDateRange, rebuildProjectMetrics
 import { baselineKey, CommittedProjectActivity, dailySummaryKey, isTaskActivity, isTrackingBaseline, localActivityDate, ProjectActivityMutation, ProjectDailySummary, ProjectTaskProjection, projectionKey, TaskActivity, historyTaskFacts, taskFacts, TaskTrackingBaseline } from '../analytics/task-activity.types';
 import { createEmptyTask, normalizeTaskListIds, parseTasksString, stringifyTasks } from '../ui/task-list/task-list.utils';
 import { idbRequest, openProjectDatabase, projectStoreNames, transactionDone } from './project-storage.database';
-import { LegacyStorageBackup, Project, ProjectStorageBackup, ProjectStorageSnapshot, StoredProject } from './project-storage.types';
+import { LegacyStorageBackup, Project, ProjectStorageBackup, ProjectStorageSnapshot, StatsHistoryChart, StatsHistoryChartVisibility, StoredProject } from './project-storage.types';
 import { upgradeTaskTagPrefixes } from './task-tag-upgrade';
 import { findTaskTags, normalizeTaskTags } from './task-tags';
 
@@ -121,6 +121,35 @@ export class ProjectStorageService {
       transaction.objectStore('metadata').put(normalized, 'excludedHistoryTags');
     });
     this.excludedHistoryTags = normalized;
+  }
+
+  private async readStatsHistoryChartVisibility(transaction: IDBTransaction): Promise<StatsHistoryChartVisibility> {
+    const saved: unknown = await idbRequest(transaction.objectStore('metadata').get('statsHistoryChartVisibility'));
+    const preferences = this.isRecord(saved) ? saved : {};
+    return {
+      backlogChanges: preferences['backlogChanges'] !== false,
+      remainingTasks: preferences['remainingTasks'] !== false,
+    };
+  }
+
+  getStatsHistoryChartVisibility(): Promise<StatsHistoryChartVisibility> {
+    return this.enqueue(async () => {
+      const db = await this.getDatabase();
+      const transaction = db.transaction('metadata', 'readonly');
+      const [visibility] = await Promise.all([
+        this.readStatsHistoryChartVisibility(transaction),
+        transactionDone(transaction),
+      ]);
+      return visibility;
+    });
+  }
+
+  saveStatsHistoryChartVisibility(chart: StatsHistoryChart, visible: boolean): Promise<void> {
+    return this.write(['metadata'], async (transaction) => {
+      const preferences = await this.readStatsHistoryChartVisibility(transaction);
+      preferences[chart] = visible;
+      transaction.objectStore('metadata').put(preferences, 'statsHistoryChartVisibility');
+    });
   }
 
   async addAutocompleteTags(tags: string[]): Promise<void> {

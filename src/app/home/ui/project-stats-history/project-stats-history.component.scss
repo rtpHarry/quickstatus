@@ -1,7 +1,29 @@
 ion-modal { --width: 800px; }
 .period, .history-note { color: var(--ion-color-medium-shade); font-size: 13px; line-height: 1.5; }
+.history-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
 .period {
-  margin: 0 0 10px;
+  margin: 0;
+}
+
+.chart-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+
+.chart-options ion-checkbox {
+  --size: 14px;
+  --checkbox-border-radius: 3px;
 }
 
 .history-summary {
@@ -67,6 +89,10 @@ ion-modal { --width: 800px; }
 }
 
 .history-table { overflow-x: auto; }
+.history-summary + .history-table {
+  margin-top: 12px;
+}
+
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td {
   padding: 12px;

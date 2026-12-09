@@ -10,7 +10,22 @@
     </ion-header>
     <ion-content class="ion-padding">
       @if (rows.length) {
-        <p class="period">{{ formatDate(rows[rows.length - 1].localDate) }} – {{ formatDate(rows[0].localDate) }}</p>
+        <div class="history-period">
+          <p class="period">{{ formatDate(rows[rows.length - 1].localDate) }} – {{ formatDate(rows[0].localDate) }}</p>
+          <div class="chart-options" role="group" aria-label="Visible graphs">
+            <ion-checkbox [checked]="chartVisibility?.backlogChanges"
+              (ionChange)="setChartVisibility('backlogChanges', $event.detail.checked)">
+              Backlog changes
+            </ion-checkbox>
+            <ion-checkbox [checked]="chartVisibility?.remainingTasks"
+              (ionChange)="setChartVisibility('remainingTasks', $event.detail.checked)">
+              Remaining tasks
+            </ion-checkbox>
+          </div>
+        </div>
+        @if (chartVisibilityError) {
+          <p class="history-note" role="alert">A graph visibility change could not be saved.</p>
+        }
         @let summary = totals;
         <dl class="history-summary" aria-label="Period totals">
           <div class="history-metric">
@@ -40,8 +55,12 @@
             </dd>
           </div>
         </dl>
-        <app-project-stats-chart [rows]="rows" />
-        <app-project-burndown-chart [rows]="rows" />
+        @if (chartVisibility?.backlogChanges) {
+          <app-project-stats-chart [rows]="rows" />
+        }
+        @if (chartVisibility?.remainingTasks) {
+          <app-project-burndown-chart [rows]="rows" />
+        }
         <div class="history-table" tabindex="0" role="region" aria-label="Daily stats history">
           <table>
             <thead>

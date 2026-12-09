@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ViewChild } from '@angular/core';
-import { IonButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/angular/standalone';
 import { ProjectAnalyticsService } from '../../analytics/project-analytics.service';
 import { ProjectStorageService } from '../../data/project-storage.service';
+import { StatsHistoryChart, StatsHistoryChartVisibility } from '../../data/project-storage.types';
 import { baselineProjection, closingSummary } from '../../analytics/project-metrics';
 import { formatHistoryDate, historyRows, shiftDate, signedChange, HistoryRow } from './stats-history';
 import { historyTaskFacts, localActivityDate } from '../../analytics/task-activity.types';
@@ -15,7 +16,7 @@ import { ProjectStatsChartComponent } from '../project-stats-chart/project-stats
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   imports: [
-    IonButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar,
+    IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonModal, IonTitle, IonToolbar,
     ProjectStatsChartComponent, ProjectBurndownChartComponent,
   ],
 })
@@ -26,6 +27,8 @@ export class ProjectStatsHistoryComponent {
   historyLoading = false;
   historyError = false;
   canLoadOlder = false;
+  chartVisibility?: StatsHistoryChartVisibility;
+  chartVisibilityError = false;
   private historyProjectId = '';
   private days = 30;
   readonly formatDate = formatHistoryDate;
@@ -33,6 +36,19 @@ export class ProjectStatsHistoryComponent {
 
   constructor(private analytics: ProjectAnalyticsService, private storage: ProjectStorageService,
     private changeDetector: ChangeDetectorRef) {}
+
+  async setChartVisibility(chart: StatsHistoryChart, visible: boolean): Promise<void> {
+    if (!this.chartVisibility) {
+      return;
+    }
+    this.chartVisibility[chart] = visible;
+    try {
+      await this.storage.saveStatsHistoryChartVisibility(chart, visible);
+    } catch {
+      this.chartVisibilityError = true;
+      this.changeDetector.markForCheck();
+    }
+  }
 
   get totals() {
     const totals = this.rows.reduce((total, row) => ({
@@ -54,6 +70,7 @@ export class ProjectStatsHistoryComponent {
     this.days = 30;
     this.rows = [];
     this.canLoadOlder = false;
+    this.chartVisibilityError = false;
     void this.modal?.present();
     await this.loadHistory();
   }
@@ -67,6 +84,9 @@ export class ProjectStatsHistoryComponent {
     this.changeDetector.markForCheck();
     const days = this.days + (older ? 30 : 0);
     try {
+      if (!older) {
+        this.chartVisibility = await this.storage.getStatsHistoryChartVisibility();
+      }
       const today = localActivityDate();
       const from = shiftDate(today, 1 - days);
       const baseline = await this.storage.getTrackingBaseline(this.historyProjectId);

@@ -12,6 +12,9 @@ export interface ProjectStorageSnapshot {
 
 export type LegacyStorageBackup = Record<string, string>;
 
+export type StatsHistoryChart = 'backlogChanges' | 'remainingTasks';
+export type StatsHistoryChartVisibility = Record<StatsHistoryChart, boolean>;
+
 /** Deleted projects remain in full backups so later history can name them. */
 export interface StoredProject extends Project {
   position: number;
