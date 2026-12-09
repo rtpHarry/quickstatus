@@ -1,10 +1,71 @@
 ion-modal { --width: 800px; }
 .period, .history-note { color: var(--ion-color-medium-shade); font-size: 13px; line-height: 1.5; }
+.period {
+  margin: 0 0 10px;
+}
+
 .history-summary {
-  line-height: 1.6;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.8fr);
+  margin: 0;
+  border: 1px solid #e0e6e2;
+  border-radius: 12px;
+  background: #f7f9f8;
   font-variant-numeric: tabular-nums;
 }
-.history-summary strong { color: #206048; }
+
+.history-metric {
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+.history-metric + .history-metric {
+  border-inline-start: 1px solid #e0e6e2;
+}
+
+.history-metric dt {
+  color: #52625a;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.history-metric dd {
+  margin: 4px 0 0;
+  color: #22322a;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.history-metric--reduced {
+  border-radius: 0 11px 11px 0;
+  background: #edf6f0;
+}
+
+.history-metric--backlog dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.backlog-counts {
+  white-space: nowrap;
+}
+
+.backlog-arrow {
+  color: #668073;
+  font-weight: 400;
+}
+
+.backlog-reduction {
+  color: #206048;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .history-table { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td {

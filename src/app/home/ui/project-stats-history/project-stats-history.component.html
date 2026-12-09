@@ -12,17 +12,34 @@
       @if (rows.length) {
         <p class="period">{{ formatDate(rows[rows.length - 1].localDate) }} – {{ formatDate(rows[0].localDate) }}</p>
         @let summary = totals;
-        <p class="history-summary">
-          {{ summary.added }} added · {{ summary.done }} completed · {{ summary.existing }} existing tasks completed ·
-          @if (summary.reduction > 0) {
-            {{ summary.peak }} peak → {{ summary.current }} remaining · <strong>{{ summary.reduction }} fewer</strong>
-            @if (summary.percentLower > 0) {
-              ({{ summary.percentLower }}%)
-            }
-          } @else {
-            {{ summary.current }} remaining at period peak
-          }
-        </p>
+        <dl class="history-summary" aria-label="Period totals">
+          <div class="history-metric">
+            <dt>Added</dt>
+            <dd>{{ summary.added }}</dd>
+          </div>
+          <div class="history-metric">
+            <dt>Done</dt>
+            <dd>{{ summary.done }}</dd>
+          </div>
+          <div class="history-metric">
+            <dt>Existing completed</dt>
+            <dd>{{ summary.existing }}</dd>
+          </div>
+          <div class="history-metric history-metric--backlog" [class.history-metric--reduced]="summary.reduction > 0">
+            <dt>Backlog · peak to now</dt>
+            <dd>
+              <span class="backlog-counts">{{ summary.peak }} <span class="backlog-arrow">→</span> {{ summary.current }}</span>
+              @if (summary.reduction > 0) {
+                <span class="backlog-reduction">
+                  {{ summary.reduction }} fewer
+                  @if (summary.percentLower > 0) {
+                    · {{ summary.percentLower }}%
+                  }
+                </span>
+              }
+            </dd>
+          </div>
+        </dl>
         <app-project-stats-chart [rows]="rows" />
         <div class="history-table" tabindex="0" role="region" aria-label="Daily stats history">
           <table>
